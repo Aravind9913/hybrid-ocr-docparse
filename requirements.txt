@@ -1,0 +1,48 @@
+# --- Web API & Settings ---
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic-settings
+python-dotenv
+
+# --- Database (PostgreSQL + pgvector) ---
+psycopg[binary,pool]
+pgvector
+sqlalchemy
+
+# --- Tier 0: PDF Text & Image Processing ---
+pymupdf
+Pillow
+opencv-python-headless
+numpy
+
+# --- Tier 1: Tesseract ---
+pytesseract
+
+# --- Tier 2: Lightweight PaddleOCR (Windows CPU-safe) ---
+paddlepaddle==2.6.2
+paddleocr
+
+# --- Tier 3: PaddleOCR-VL-1.8 & GOT-OCR 2.0 (Local GPU/CPU Vision-OCR) & Quality Check ---
+accelerate
+einops
+torchvision
+symspellpy
+wordfreq
+rapidfuzz
+
+# --- Tier 4: AWS Textract ---
+boto3
+
+# --- Language Detection ---
+langdetect
+
+# --- Embeddings (Local Multilingual) ---
+sentence-transformers
+
+# --- Tier 4: AI Vision Fallback, Summarizer & Court Auto-fill ---
+google-genai
+openai
+
+# --- Testing ---
+pytest

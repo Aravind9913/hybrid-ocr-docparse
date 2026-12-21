@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MY_docparse — Local Document OCR, Summarization &amp; RAG</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-soft: #334155;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0284c7;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    body.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #283548;
+      --border-strong: #3b4c63;
+      --text: #f8fafc;
+      --text-soft: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-soft: rgba(59, 130, 246, 0.14);
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --green-bg: rgba(34, 197, 94, 0.16);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.16);
+      --red: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --shadow: none;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 14.5px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+      display: inline-block;
+    }
+    .brand .sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+    }
+    .pill.ok { background: var(--green-bg); border-color: transparent; color: var(--green); }
+    .pill.warn { background: var(--amber-bg); border-color: transparent; color: var(--amber); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      min-height: calc(100vh - 59px);
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    main {
+      padding: 22px 28px;
+      overflow-y: auto;
+      max-width: 1380px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card h2, .card h3 {
+      margin: 0 0 12px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-soft);
+      margin-bottom: 5px;
+    }
+    input[type="file"], input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    button {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.82rem;
+      padding: 6px 11px;
+    }
+    button.secondary:hover { background: var(--primary-soft); border-color: var(--primary); }
+
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .doc-item {
+      padding: 11px 12px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+    }
+    .doc-item:hover { border-color: var(--primary); }
+    .doc-item.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    .doc-item .name {
+      font-weight: 600;
+      font-size: 0.88rem;
+      word-break: break-word;
+      color: var(--text);
+    }
+    .doc-item .meta {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 4px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .doc-title-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .doc-title-bar h1 {
+      margin: 0;
+      font-size: 1.32rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .doc-id-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+      font-family: Consolas, monospace;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 15px;
+      box-shadow: var(--shadow);
+    }
+    .stat-box .lbl {
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .stat-box .val {
+      font-size: 1.32rem;
+      font-weight: 700;
+      margin-top: 3px;
+      color: var(--text);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+    }
+    .badge.good { background: var(--green-bg); border-color: transparent; color: var(--green); }
+    .badge.warn { background: var(--amber-bg); border-color: transparent; color: var(--amber); }
+    .badge.low { background: var(--red-bg); border-color: transparent; color: var(--red); }
+    .badge.engine { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+
+    /* Clean Rendered Markdown Summary */
+    .md-view {
+      color: var(--text);
+      font-size: 0.96rem;
+      line-height: 1.65;
+    }
+    .md-view h3 {
+      font-size: 1.12rem;
+      color: var(--primary);
+      margin: 14px 0 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .md-view h3:first-child { margin-top: 0; }
+    .md-view h4 {
+      font-size: 0.98rem;
+      color: var(--text);
+      margin: 14px 0 6px;
+    }
+    .md-view ul { margin: 4px 0 10px; padding-left: 20px; }
+    .md-view li { margin-bottom: 5px; }
+    .md-view p { margin: 0 0 10px; }
+    .md-view code {
+      font-family: Consolas, monospace;
+      font-size: 0.85em;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .page-jump {
+      display: inline-block;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .page-jump:hover { border-color: var(--primary); }
+
+    /* Clean Filter Bar & Page Reader */
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+    }
+    .chip-btn {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    .chip-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .page-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .page-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.94rem;
+      line-height: 1.65;
+      color: var(--text);
+      margin: 10px 0 0;
+      background: var(--surface-2);
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      max-height: 460px;
+      overflow-y: auto;
+    }
+    .page-text.expanded { max-height: none; }
+    .tag-margin { color: var(--accent); font-weight: 600; }
+    .tag-stamp { color: var(--amber); font-weight: 600; }
+    .tag-flag { background: var(--red-bg); color: var(--red); padding: 0 4px; border-radius: 3px; font-weight: 600; }
+
+    /* Audit Table */
+    .audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .audit-table th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 2px solid var(--border-strong);
+      white-space: nowrap;
+    }
+    .audit-table td {
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .audit-table tr:hover td { background: var(--surface-2); }
+
+    /* Chat Bubbles */
+    .chat-msg {
+      padding: 12px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      max-width: 92%;
+    }
+    .chat-msg.user {
+      align-self: flex-end;
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+    .chat-msg.assistant {
+      align-self: flex-start;
+      background: var(--surface);
+      width: 100%;
+      max-width: 100%;
+    }
+    .chat-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 56px 24px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: 14px;
+      max-width: 780px;
+      margin: 24px auto;
+    }
+    .empty-state h2 { margin: 0 0 8px; font-size: 1.35rem; }
+    .empty-state p { color: var(--muted); margin: 0 0 18px; }
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin-top: 16px;
+    }
+    .step-box {
+      padding: 12px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .spinner { font-size: 0.84rem; font-weight: 600; color: var(--primary); margin-top: 4px; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>MY_docparse</span>
+      <span class="sub">Local Multi-Tier OCR &bull; Zero-API Summary &bull; pgvector RAG</span>
+    </div>
+    <div class="header-right">
+      <div class="status-pills" id="healthPills">
+        <span class="pill">Checking system...</span>
+      </div>
+      <button class="secondary" id="themeBtn" onclick="toggleTheme()">Dark Mode</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="card">
+        <h2>Upload PDF</h2>
+        <form id="uploadForm" style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label for="pdfFile">Choose PDF file</label>
+            <input type="file" id="pdfFile" accept=".pdf" required />
+          </div>
+          <div>
+            <label for="langHint">Primary Language Hint</label>
+            <select id="langHint">
+              <option value="en">English (en)</option>
+              <option value="hi">Hindi (hi)</option>
+              <option value="ta">Tamil (ta)</option>
+              <option value="te">Telugu (te)</option>
+              <option value="mr">Marathi (mr)</option>
+              <option value="kn">Kannada (kn)</option>
+              <option value="ml">Malayalam (ml)</option>
+              <option value="bn">Bengali (bn)</option>
+              <option value="gu">Gujarati (gu)</option>
+              <option value="pa">Punjabi (pa)</option>
+              <option value="ur">Urdu (ur)</option>
+              <option value="ar">Arabic (ar)</option>
+            </select>
+          </div>
+          <div>
+            <label for="maxPages">Max Pages to Parse (0 = Full PDF)</label>
+            <input type="number" id="maxPages" value="0" min="0" />
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; margin:2px 0; cursor:pointer;">
+            <input type="checkbox" id="enableAiVision" style="width:auto;" />
+            Use Optional Cloud AI Vision (max 5% pages)
+          </label>
+          <button type="submit" id="uploadBtn">Upload &amp; Parse PDF</button>
+          <div class="spinner" id="uploadStatus"></div>
+          <div id="progressBarWrap" style="display:none; width:100%; height:8px; background:var(--surface-2); border-radius:999px; overflow:hidden; border:1px solid var(--border);">
+            <div id="progressBarFill" style="width:0%; height:100%; background:var(--primary); transition:width .3s;"></div>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" style="flex:1; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Parsed Documents</h2>
+          <button class="secondary" onclick="loadDocuments()">Refresh</button>
+        </div>
+        <input type="text" id="docSearchInput" placeholder="Filter documents..." oninput="renderDocumentList()" />
+        <div class="doc-list" id="docList">
+          <div style="color:var(--muted); font-size:0.85rem;">No documents uploaded yet.</div>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div id="emptyMain" class="empty-state">
+        <h2>Select a Parsed Document or Upload a New PDF</h2>
+        <p>Every PDF runs locally with full page-level auditing, honest quality scoring, and zero-API summarization.</p>
+        <div class="steps-row">
+          <div class="step-box"><strong>1. Multi-Tier OCR</strong><br/>Native &rarr; Marks/Stamps &rarr; Tesseract &rarr; PaddleOCR &rarr; Paddle+TrOCR &rarr; GOT crops</div>
+          <div class="step-box"><strong>2. Quality &amp; Repair</strong><br/>SymSpell + Legal vocabulary gate, clause markers, margin separation</div>
+          <div class="step-box"><strong>3. Local Summary</strong><br/>Verified facts + E5 semantic ranking + DistilBART overview (0 API calls)</div>
+          <div class="step-box"><strong>4. pgvector RAG</strong><br/>Public document vectors + separate <code>chat</code> schema semantic cache</div>
+        </div>
+      </div>
+
+      <div id="workspace" style="display:none;">
+        <div class="doc-title-bar">
+          <div>
+            <h1 id="docTitleName">—</h1>
+            <div class="doc-id-sub">Doc ID: <span id="statDocId">—</span></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="secondary" onclick="downloadExport('txt')">Export Clean (.txt)</button>
+            <button class="secondary" onclick="downloadExport('md')">Export (.md)</button>
+            <button class="secondary" onclick="downloadExport('json')">Export (.json)</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="lbl">Total Pages</div>
+            <div class="val" id="statPages">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Avg Quality Score (est.)</div>
+            <div class="val" id="statAcc">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Dominant Language</div>
+            <div class="val" id="statLang">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Usable / Blank / Review</div>
+            <div class="val" id="statBreakdown" style="font-size:1.05rem;">—</div>
+          </div>
+        </div>
+
+        <div id="tierBadges" style="margin-bottom:14px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="summary" onclick="switchTab('summary', this)">Summary (Zero-API)</button>
+          <button class="tab-btn" data-tab="pages" onclick="switchTab('pages', this)">Extracted Pages (Clean View)</button>
+          <button class="tab-btn" data-tab="logs" onclick="switchTab('logs', this)">CTO Audit Logs</button>
+          <button class="tab-btn" data-tab="ask" onclick="switchTab('ask', this)">Ask Document (RAG)</button>
+        </div>
+
+        <!-- Tab 1: Summary -->
+        <div id="tab-summary" class="tab-panel active card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <h3 style="margin:0;">Document Summary (from <code>public.documents_summary</code>)</h3>
+            <button class="secondary" id="copySumBtn" onclick="copySummary()">Copy Summary</button>
+          </div>
+          <div id="summaryContent" class="md-view"></div>
+        </div>
+
+        <!-- Tab 2: Clean De-duplicated Pages -->
+        <div id="tab-pages" class="tab-panel card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3 style="margin:0;">Page-by-Page Extracted Text (De-Duplicated)</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="secondary" onclick="toggleAllPages(true)">Expand All</button>
+              <button class="secondary" onclick="toggleAllPages(false)">Collapse All</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <input type="text" id="pageSearchInput" placeholder="Search text or jump to page # (e.g. 19, CGPA, Article)..." style="flex:1; min-width:220px;" oninput="renderExportPages()" />
+            <button class="chip-btn active" onclick="setPageFilter('all', this)">All</button>
+            <button class="chip-btn" onclick="setPageFilter('ok', this)">OK Text</button>
+            <button class="chip-btn" onclick="setPageFilter('marks', this)">Stamps / Marks</button>
+            <button class="chip-btn" onclick="setPageFilter('blank', this)">Blank</button>
+            <button class="chip-btn" onclick="setPageFilter('needs_review', this)">Needs Review</button>
+          </div>
+          <div id="pagesContainer"></div>
+        </div>
+
+        <!-- Tab 3: CTO Audit Logs -->
+        <div id="tab-logs" class="tab-panel card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h3 style="margin:0;">Page-by-Page Waterfall Audit Logs (from <code>public.ocr_audit_logs</code>)</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="secondary" onclick="downloadLog('csv')">Download CTO Report (.csv)</button>
+              <button class="secondary" onclick="downloadLog('txt')">Download Trace (.log)</button>
+            </div>
+          </div>
+          <div id="logsContainer" style="overflow-x:auto; max-height:600px;"></div>
+        </div>
+
+        <!-- Tab 4: Ask AI -->
+        <div id="tab-ask" class="tab-panel card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3 style="margin:0;">Ask Document (<code>public.document_all_text</code> + separate <code>chat.chat_messages</code> pgvector)</h3>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <span class="pill" id="chatSessionBadge">New Chat Session</span>
+              <button class="secondary" onclick="startNewChat()">+ New Chat</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <button class="secondary" onclick="quickAsk('What is this document about?')">"What is this document about?"</button>
+            <button class="secondary" onclick="quickAsk('List all key facts, names, dates, and numbers')">"List key facts &amp; numbers"</button>
+            <button class="secondary" onclick="quickAsk('Summarize the main findings and conclusions')">"Main findings &amp; conclusions"</button>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <input type="text" id="askInput" placeholder="Ask a question about this document..." style="flex:1; min-width:240px;" onkeydown="if(event.key==='Enter'){event.preventDefault();submitQuestion();}" />
+            <select id="askMode" style="width:210px;">
+              <option value="auto">Auto (Smart Router)</option>
+              <option value="summary">Force Summary Table</option>
+              <option value="all_text">Force All-Text Table</option>
+            </select>
+            <button onclick="submitQuestion()" id="askBtn">Ask</button>
+          </div>
+          <div id="askRouteInfo" style="font-size:0.83rem; font-weight:600; color:var(--primary);"></div>
+          <div id="chatThread" style="margin-top:12px; display:flex; flex-direction:column; gap:10px;"></div>
+          <div id="askSources" style="margin-top:14px;"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let currentDocId = null;
+    let currentSessionId = null;
+    let lastUploadAiCalls = null;
+    let allDocuments = [];
+    let currentExportPages = [];
+    let currentPageFilter = 'all';
+    let expandAllState = false;
+    let currentSummaryRaw = '';
+
+    function toggleTheme() {
+      const isDark = document.body.classList.toggle('dark');
+      document.getElementById('themeBtn').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      localStorage.setItem('mydocparse_theme', isDark ? 'dark' : 'light');
+    }
+    if (localStorage.getItem('mydocparse_theme') === 'dark') {
+      document.body.classList.add('dark');
+      document.getElementById('themeBtn').textContent = 'Light Mode';
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/health');
+        const h = await res.json();
+        const el = document.getElementById('healthPills');
+        const sumLabel = (h.summary_provider || 'local') === 'local'
+          ? 'Summary: Local DistilBART (0 API)'
+          : `Summary: ${h.summary_provider}`;
+        el.innerHTML = `
+          <span class="pill ${h.database_connected ? 'ok' : 'warn'}">DB + pgvector: ${h.database_connected ? 'Connected' : 'Error'}</span>
+          <span class="pill ok">Chat Schema: Separate pgvector</span>
+          <span class="pill ok">${escapeHtml(sumLabel)}</span>
+          <span class="pill ${h.gpu_cuda_available ? 'ok' : ''}">GPU: ${h.gpu_cuda_available ? 'RTX CUDA Ready' : 'CPU'}</span>
+          <span class="pill">Gate: ${h.accuracy_threshold}%</span>
+        `;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadDocuments() {
+      const res = await fetch('/documents');
+      allDocuments = await res.json();
+      renderDocumentList();
+    }
+
+    function renderDocumentList() {
+      const q = (document.getElementById('docSearchInput').value || '').trim().toLowerCase();
+      const filtered = q
+        ? allDocuments.filter(d => (d.file_name || '').toLowerCase().includes(q) || (d.doc_id || '').toLowerCase().includes(q))
+        : allDocuments;
+      const list = document.getElementById('docList');
+      if (!filtered.length) {
+        list.innerHTML = '<div style="color:var(--muted); font-size:0.85rem;">No matching documents found.</div>';
+        return;
+      }
+      list.innerHTML = filtered.map(d => {
+        const good = d.avg_accuracy_pct >= 70;
+        return `
+          <button class="doc-item ${d.doc_id === currentDocId ? 'active' : ''}" onclick="selectDocument('${d.doc_id}')">
+            <div class="name">${escapeHtml(d.file_name)}</div>
+            <div class="meta">
+              <span>${d.total_pages} pages</span>
+              <span class="badge ${good ? 'good' : 'warn'}">${d.avg_accuracy_pct}% est.</span>
+              <span>${escapeHtml(d.detected_language)}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function startNewChat() {
+      currentSessionId = null;
+      document.getElementById('chatSessionBadge').textContent = 'New Chat Session';
+      document.getElementById('chatThread').innerHTML = '';
+      document.getElementById('askSources').innerHTML = '';
+      document.getElementById('askRouteInfo').textContent = '';
+    }
+
+    async function loadLatestChatForDoc(docId) {
+      startNewChat();
+      try {
+        const res = await fetch(`/documents/${docId}/chats`);
+        const sessions = await res.json();
+        if (sessions.length) {
+          currentSessionId = sessions[0].session_id;
+          document.getElementById('chatSessionBadge').textContent = `Session: ${currentSessionId.slice(0, 8)}...`;
+          const msgRes = await fetch(`/chats/${currentSessionId}/messages`);
+          const msgs = await msgRes.json();
+          renderChatThread(msgs);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderInlineMd(rawLine) {
+      let s = escapeHtml(rawLine);
+      s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/`\[Page\s+(\d+)\]`/g, '<span class="page-jump" onclick="jumpToPage($1)">Page $1</span>');
+      s = s.replace(/\[Page\s+(\d+)\]/g, '<span class="page-jump" onclick="jumpToPage($1)">Page $1</span>');
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      return s;
+    }
+
+    function renderMarkdownBlock(mdText) {
+      const lines = String(mdText || '').split(/\r?\n/);
+      let html = '';
+      let inList = false;
+
+      const closeList = () => {
+        if (inList) { html += '</ul>'; inList = false; }
+      };
+
+      for (const raw of lines) {
+        const t = raw.trim();
+        if (!t) {
+          closeList();
+          continue;
+        }
+        if (t.startsWith('#### ')) {
+          closeList();
+          html += `<h4>${renderInlineMd(t.slice(5))}</h4>`;
+        } else if (t.startsWith('### ')) {
+          closeList();
+          html += `<h3>${renderInlineMd(t.slice(4))}</h3>`;
+        } else if (t.startsWith('- ') || t.startsWith('* ')) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          html += `<li>${renderInlineMd(t.slice(2))}</li>`;
+        } else {
+          closeList();
+          html += `<p>${renderInlineMd(t)}</p>`;
+        }
+      }
+      closeList();
+      return html || '<p style="color:var(--muted);">No summary generated yet.</p>';
+    }
+
+    function jumpToPage(pageNum) {
+      const pagesBtn = document.querySelector('.tab-btn[data-tab="pages"]');
+      if (pagesBtn) switchTab('pages', pagesBtn);
+      currentPageFilter = 'all';
+      document.querySelectorAll('.chip-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+      document.getElementById('pageSearchInput').value = String(pageNum);
+      renderExportPages();
+      const target = document.getElementById(`page-card-${pageNum}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function renderChatThread(msgs) {
+      const thread = document.getElementById('chatThread');
+      thread.innerHTML = msgs.map(m => `
+        <div class="chat-msg ${m.role === 'user' ? 'user' : 'assistant'}">
+          <div class="chat-meta">
+            <strong>${m.role === 'user' ? 'You' : 'Assistant'}</strong>
+            ${m.route_used ? `<span class="badge engine">${escapeHtml(m.route_used)}</span>` : ''}
+          </div>
+          <div class="md-view">${renderMarkdownBlock(m.content)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function selectDocument(docId, aiCallsOverride = null) {
+      currentDocId = docId;
+      lastUploadAiCalls = aiCallsOverride;
+      renderDocumentList();
+      document.getElementById('emptyMain').style.display = 'none';
+      document.getElementById('workspace').style.display = 'block';
+
+      const [sumRes, exportRes, logsRes] = await Promise.all([
+        fetch(`/documents/${docId}/summary`),
+        fetch(`/documents/${docId}/export?format=json`),
+        fetch(`/documents/${docId}/logs`)
+      ]);
+
+      const summary = await sumRes.json();
+      const exportData = await exportRes.json();
+      const logsData = await logsRes.json();
+
+      document.getElementById('docTitleName').textContent = summary.file_name || 'Document';
+      document.getElementById('statDocId').textContent = summary.doc_id;
+      document.getElementById('statPages').textContent = summary.total_pages;
+      document.getElementById('statAcc').textContent = `${summary.avg_accuracy_pct}%`;
+      document.getElementById('statLang').textContent = summary.detected_language;
+
+      currentExportPages = exportData.pages || [];
+      const okCount = currentExportPages.filter(p => p.status === 'ok').length;
+      const blankCount = currentExportPages.filter(p => p.status === 'blank' || p.status === 'no_text').length;
+      const revCount = currentExportPages.filter(p => p.status === 'needs_review').length;
+      document.getElementById('statBreakdown').textContent = `${okCount} ok / ${blankCount} blank / ${revCount} review`;
+
+      let tierHtml = Object.entries(summary.tier_stats || {})
+        .map(([eng, cnt]) => `<span class="badge engine">${escapeHtml(eng)}: ${cnt} page(s)</span>`)
+        .join('');
+      if (lastUploadAiCalls !== null) {
+        tierHtml += `<span class="badge good">Total AI Calls Used: ${lastUploadAiCalls}</span>`;
+      }
+      document.getElementById('tierBadges').innerHTML = tierHtml;
+
+      currentSummaryRaw = summary.summary_text || '';
+      document.getElementById('summaryContent').innerHTML = renderMarkdownBlock(currentSummaryRaw);
+
+      document.getElementById('pageSearchInput').value = '';
+      currentPageFilter = 'all';
+      document.querySelectorAll('.chip-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+      renderExportPages();
+      renderLogs(logsData.pages || []);
+      await loadLatestChatForDoc(docId);
+    }
+
+    function copySummary() {
+      if (!currentSummaryRaw) return;
+      navigator.clipboard.writeText(currentSummaryRaw).then(() => {
+        const btn = document.getElementById('copySumBtn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Summary'; }, 1500);
+      });
+    }
+
+    function setPageFilter(filterName, btn) {
+      currentPageFilter = filterName;
+      document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderExportPages();
+    }
+
+    function toggleAllPages(expand) {
+      expandAllState = expand;
+      renderExportPages();
+    }
+
+    function formatExtractedText(raw) {
+      let s = escapeHtml(raw || '');
+      s = s.replace(/(\[Margin:[^\]]+\])/g, '<span class="tag-margin">$1</span>');
+      s = s.replace(/(\[Stamp\/Handwriting\])/g, '<span class="tag-stamp">$1</span>');
+      s = s.replace(/(\[\?[^\]]+\])/g, '<span class="tag-flag">$1</span>');
+      return s;
+    }
+
+    function renderExportPages() {
+      const container = document.getElementById('pagesContainer');
+      const q = (document.getElementById('pageSearchInput').value || '').trim().toLowerCase();
+      const filtered = currentExportPages.filter(p => {
+        if (currentPageFilter !== 'all' && p.status !== currentPageFilter) return false;
+        if (!q) return true;
+        if (/^\d+$/.test(q) && String(p.page_number) === q) return true;
+        return (p.flagged_text || p.text || '').toLowerCase().includes(q)
+          || String(p.page_number).includes(q)
+          || (p.engine || '').toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = '<div style="color:var(--muted); padding:16px;">No pages match your filter.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(p => {
+        const score = p.quality ? p.quality.estimated_quality_pct : 0;
+        const statusCls = p.status === 'ok' ? (score >= 70 ? 'good' : 'warn')
+          : (p.status === 'needs_review' ? 'low' : (p.status === 'marks' ? 'warn' : ''));
+        const bodyTxt = p.flagged_text || p.text || '';
+        const marksMeta = (p.sections && p.sections.marks_meta) ? p.sections.marks_meta : [];
+        const correctionsCount = (p.corrections || []).length;
+        const flaggedCount = (p.flagged_words || []).length;
+
+        return `
+          <div class="page-card" id="page-card-${p.page_number}">
+            <div class="page-head">
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <strong style="font-size:1rem;">Page ${p.page_number}</strong>
+                <span class="badge ${statusCls}">${escapeHtml(p.status)}</span>
+                <span class="badge engine">${escapeHtml(p.engine)}</span>
+                <span class="badge">${escapeHtml(p.language)}</span>
+                <span class="badge ${score >= 70 ? 'good' : (score >= 50 ? 'warn' : 'low')}">${score}% quality (est.)</span>
+                ${flaggedCount ? `<span class="badge low">${flaggedCount} flagged</span>` : ''}
+                ${correctionsCount ? `<span class="badge">${correctionsCount} repairs</span>` : ''}
+              </div>
+              <button class="secondary" onclick="toggleSinglePage(${p.page_number})">Toggle Full View</button>
+            </div>
+            ${bodyTxt
+              ? `<div class="page-text ${expandAllState ? 'expanded' : ''}" id="page-text-${p.page_number}">${formatExtractedText(bodyTxt)}</div>`
+              : `<div style="margin-top:8px; font-size:0.86rem; color:var(--muted);">No searchable text kept for this page (${escapeHtml(p.status)}).</div>`
+            }
+            ${marksMeta.length ? `<div style="margin-top:8px; font-size:0.8rem; color:var(--muted);">Marks metadata: ${marksMeta.map(m => escapeHtml(m.label || '')).join(' | ')}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSinglePage(pno) {
+      const el = document.getElementById(`page-text-${pno}`);
+      if (el) el.classList.toggle('expanded');
+    }
+
+    function downloadLog(fmt) {
+      if (!currentDocId) return;
+      window.open(`/documents/${currentDocId}/logs?format=${fmt}`, '_blank');
+    }
+
+    function downloadExport(fmt) {
+      if (!currentDocId) return;
+      window.open(`/documents/${currentDocId}/export?format=${fmt}`, '_blank');
+    }
+
+    function renderLogs(rows) {
+      const container = document.getElementById('logsContainer');
+      if (!rows.length) {
+        container.innerHTML = '<div style="color:var(--muted); font-size:0.88rem;">No audit logs stored for this document.</div>';
+        return;
+      }
+      container.innerHTML = `
+        <table class="audit-table">
+          <thead>
+            <tr>
+              <th>Page</th>
+              <th>Native</th>
+              <th>Tesseract</th>
+              <th>PaddleOCR</th>
+              <th>TrOCR</th>
+              <th>VL-1.8</th>
+              <th>Check</th>
+              <th>GOT-OCR 2.0</th>
+              <th>Textract</th>
+              <th>AI Vision</th>
+              <th>Winner</th>
+              <th>Quality (est.)</th>
+              <th>Time</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => {
+              const a = r.attempts || {};
+              const good = r.final_accuracy_pct >= 70;
+              return `
+                <tr>
+                  <td><strong>${r.page_number}</strong></td>
+                  <td>${escapeHtml(a.native || '—')}</td>
+                  <td>${escapeHtml(a.tesseract || '—')}</td>
+                  <td>${escapeHtml(a.paddleocr || a.tier2 || '—')}</td>
+                  <td>${escapeHtml(a.trocr || '—')}</td>
+                  <td>${escapeHtml(a.paddleocr_vl || '—')}</td>
+                  <td>${a.validation ? `<span class="badge ${a.validation === 'OK' ? 'good' : 'low'}">${escapeHtml(a.validation)}</span>` : '—'}</td>
+                  <td>${escapeHtml(a.got_ocr || '—')}</td>
+                  <td>${escapeHtml(a.textract || '—')}</td>
+                  <td>${escapeHtml(a.ai_vision || '—')}</td>
+                  <td><span class="badge engine">${escapeHtml(r.winner_engine)}</span></td>
+                  <td><span class="badge ${good ? 'good' : 'low'}">${r.final_accuracy_pct}%</span></td>
+                  <td>${((r.duration_ms || 0) / 1000).toFixed(2)}s</td>
+                  <td style="color:var(--muted); max-width:260px;">${escapeHtml(r.notes || '')}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById('pdfFile');
+      if (!fileInput.files.length) return;
+
+      const btn = document.getElementById('uploadBtn');
+      const status = document.getElementById('uploadStatus');
+      const barWrap = document.getElementById('progressBarWrap');
+      const barFill = document.getElementById('progressBarFill');
+      btn.disabled = true;
+      status.style.display = 'block';
+      barWrap.style.display = 'block';
+      barFill.style.width = '5%';
+      status.textContent = 'Uploading PDF...';
+
+      try {
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+        fd.append('lang_hint', document.getElementById('langHint').value);
+        fd.append('max_pages', document.getElementById('maxPages').value || '0');
+        fd.append('enable_ai_vision', document.getElementById('enableAiVision').checked ? 'true' : 'false');
+
+        const res = await fetch('/documents/upload', { method: 'POST', body: fd });
+        const startData = await res.json();
+        if (!res.ok) throw new Error(startData.detail || 'Upload failed');
+
+        const docId = startData.doc_id;
+        status.textContent = 'Started background OCR job...';
+
+        while (true) {
+          await new Promise(r => setTimeout(r, 2000));
+          const stRes = await fetch(`/documents/${docId}/status`);
+          const st = await stRes.json();
+
+          if (st.status === 'failed') {
+            throw new Error(st.error || 'Processing failed');
+          }
+          if (st.status === 'completed') {
+            barFill.style.width = '100%';
+            status.textContent = 'Done! Loading results...';
+            await selectDocument(docId, st.ai_calls_used ?? null);
+            break;
+          }
+
+          if (st.stage === 'ocr' && st.total_pages > 0) {
+            const pct = Math.max(5, Math.round((st.current_page / st.total_pages) * 85));
+            barFill.style.width = pct + '%';
+            status.textContent = `OCR Page ${st.current_page} / ${st.total_pages} (${st.last_engine} • ${st.last_accuracy}%)`;
+          } else if (st.stage === 'embedding') {
+            barFill.style.width = '90%';
+            status.textContent = 'Generating local pgvector embeddings...';
+          } else if (st.stage === 'summarizing') {
+            barFill.style.width = '95%';
+            status.textContent = 'Generating zero-API local summary...';
+          } else if (st.stage === 'saving') {
+            barFill.style.width = '98%';
+            status.textContent = 'Saving to PostgreSQL + audit logs...';
+          }
+        }
+        fileInput.value = '';
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        status.style.display = 'none';
+        barWrap.style.display = 'none';
+      }
+    });
+
+    function quickAsk(text) {
+      document.getElementById('askInput').value = text;
+      submitQuestion();
+    }
+
+    async function submitQuestion() {
+      if (!currentDocId) return;
+      const q = document.getElementById('askInput').value.trim();
+      if (!q) return;
+
+      const btn = document.getElementById('askBtn');
+      const mode = document.getElementById('askMode').value;
+      btn.disabled = true;
+      document.getElementById('askRouteInfo').textContent = 'Searching pgvector database...';
+
+      try {
+        const res = await fetch(`/documents/${currentDocId}/ask`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, session_id: currentSessionId, mode })
+        });
+        const data = await res.json();
+        currentSessionId = data.session_id || currentSessionId;
+        document.getElementById('chatSessionBadge').textContent = currentSessionId
+          ? `Session: ${currentSessionId.slice(0, 8)}...`
+          : 'New Chat Session';
+        document.getElementById('askRouteInfo').textContent =
+          `Route: ${data.route_used} • AI Calls Used: ${data.ai_calls_used ?? 0}`;
+
+        if (currentSessionId) {
+          const msgRes = await fetch(`/chats/${currentSessionId}/messages`);
+          const msgs = await msgRes.json();
+          renderChatThread(msgs);
+        } else {
+          renderChatThread([
+            { role: 'user', content: q },
+            { role: 'assistant', content: data.answer || '', route_used: data.route_used }
+          ]);
+        }
+        document.getElementById('askInput').value = '';
+
+        const srcEl = document.getElementById('askSources');
+        if (data.sources && data.sources.length) {
+          srcEl.innerHTML = '<div style="font-size:0.82rem; font-weight:600; color:var(--muted); margin-bottom:6px;">Retrieved Sources:</div>' +
+            data.sources.map(s => `
+              <div class="page-card" style="padding:10px 12px; margin-bottom:8px;">
+                ${s.page_number
+                  ? `<span class="page-jump" onclick="jumpToPage(${s.page_number})">Page ${s.page_number}</span> <span class="badge engine">${escapeHtml(s.ocr_engine_used || '')}</span> <span class="badge ${s.accuracy_pct >= 70 ? 'good' : 'low'}">${s.accuracy_pct}%</span>`
+                  : `<strong>${escapeHtml(s.file_name || '')}</strong> (${s.total_pages} pages)`}
+                ${s.excerpt ? `<div style="font-size:0.84rem; color:var(--text-soft); margin-top:5px;">${escapeHtml(s.excerpt)}...</div>` : ''}
+              </div>
+            `).join('');
+        } else {
+          srcEl.innerHTML = '';
+        }
+      } catch (err) {
+        alert('Query failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    loadHealth();
+    loadDocuments();
+  </script>
+</body>
+</html>

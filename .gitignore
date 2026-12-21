@@ -1,0 +1,44 @@
+# Virtual environments
+venv/
+.venv/
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+
+# Local temporary workspace for PDFs, cache, logs
+storage/
+
+# Guide PDFs & local test PDFs
+*.pdf
+MY_docparse_Complete_Testing_and_Tech_Guide.pdf
+MY_docparse_CTO_Project_Guide.pdf
+PaddleOCR_and_Tesseract_End_to_End_Mastery_Guide.pdf
+
+# Local PDF generator scripts
+build_*guide*.py
+build_*pdf*.py
+
+# Local DB backups, extracted exports & debug files
+my_docparse_backup.sql
+db_all_text.csv
+extracted_*.txt
+p15_test.png
+app_backup_before_v3/
+
+# Large downloadable Tesseract traineddata models
+app/ocr/tessdata_best/*.traineddata
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Logs, editor & OS files
+*.log
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
