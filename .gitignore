@@ -10,8 +10,9 @@ venv/
 # Local temporary workspace for PDFs, cache, logs
 storage/
 
-# Guide PDFs & local test PDFs
+# Guide PDFs, guide markdown & local test PDFs
 *.pdf
+MY_docparse_COMPLETE_GUIDE.md
 MY_docparse_Complete_Testing_and_Tech_Guide.pdf
 MY_docparse_CTO_Project_Guide.pdf
 PaddleOCR_and_Tesseract_End_to_End_Mastery_Guide.pdf
