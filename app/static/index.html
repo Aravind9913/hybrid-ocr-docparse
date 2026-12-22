@@ -577,7 +577,7 @@
         <h2>Select a Parsed Document or Upload a New PDF</h2>
         <p>Every PDF runs locally with full page-level auditing, honest quality scoring, and zero-API summarization.</p>
         <div class="steps-row">
-          <div class="step-box"><strong>1. Multi-Tier OCR</strong><br/>Native &rarr; Marks/Stamps &rarr; Tesseract &rarr; PaddleOCR &rarr; Paddle+TrOCR &rarr; GOT crops</div>
+          <div class="step-box"><strong>1. Multi-Tier OCR</strong><br/>Native &rarr; Marks/Stamps &rarr; Tesseract &rarr; PaddleOCR (+TrOCR) &rarr; VL-1.8</div>
           <div class="step-box"><strong>2. Quality &amp; Repair</strong><br/>SymSpell + Legal vocabulary gate, clause markers, margin separation</div>
           <div class="step-box"><strong>3. Local Summary</strong><br/>Verified facts + E5 semantic ranking + DistilBART overview (0 API calls)</div>
           <div class="step-box"><strong>4. pgvector RAG</strong><br/>Public document vectors + separate <code>chat</code> schema semantic cache</div>
@@ -972,7 +972,9 @@
                 <span class="badge ${statusCls}">${escapeHtml(p.status)}</span>
                 <span class="badge engine">${escapeHtml(p.engine)}</span>
                 <span class="badge">${escapeHtml(p.language)}</span>
-                <span class="badge ${score >= 70 ? 'good' : (score >= 50 ? 'warn' : 'low')}">${score}% quality (est.)</span>
+                ${(p.status === 'blank' || p.status === 'no_text')
+                  ? `<span class="badge">N/A</span>`
+                  : `<span class="badge ${score >= 70 ? 'good' : (score >= 50 ? 'warn' : 'low')}">${score}% quality (est.)</span>`}
                 ${flaggedCount ? `<span class="badge low">${flaggedCount} flagged</span>` : ''}
                 ${correctionsCount ? `<span class="badge">${correctionsCount} repairs</span>` : ''}
               </div>
@@ -1017,10 +1019,8 @@
               <th>Native</th>
               <th>Tesseract</th>
               <th>PaddleOCR</th>
-              <th>TrOCR</th>
               <th>VL-1.8</th>
               <th>Check</th>
-              <th>GOT-OCR 2.0</th>
               <th>Textract</th>
               <th>AI Vision</th>
               <th>Winner</th>
@@ -1032,21 +1032,24 @@
           <tbody>
             ${rows.map(r => {
               const a = r.attempts || {};
+              const isBlankOrEmpty = r.winner_engine === 'blank' || r.winner_engine === 'no_text';
               const good = r.final_accuracy_pct >= 70;
+              const padBase = a.paddleocr || a.tier2 || '';
+              const padDisplay = padBase
+                ? (a.trocr ? `${padBase} (+TrOCR ${a.trocr})` : padBase)
+                : (a.trocr ? `TrOCR ${a.trocr}` : '—');
               return `
                 <tr>
                   <td><strong>${r.page_number}</strong></td>
                   <td>${escapeHtml(a.native || '—')}</td>
                   <td>${escapeHtml(a.tesseract || '—')}</td>
-                  <td>${escapeHtml(a.paddleocr || a.tier2 || '—')}</td>
-                  <td>${escapeHtml(a.trocr || '—')}</td>
+                  <td>${escapeHtml(padDisplay)}</td>
                   <td>${escapeHtml(a.paddleocr_vl || '—')}</td>
                   <td>${a.validation ? `<span class="badge ${a.validation === 'OK' ? 'good' : 'low'}">${escapeHtml(a.validation)}</span>` : '—'}</td>
-                  <td>${escapeHtml(a.got_ocr || '—')}</td>
                   <td>${escapeHtml(a.textract || '—')}</td>
                   <td>${escapeHtml(a.ai_vision || '—')}</td>
                   <td><span class="badge engine">${escapeHtml(r.winner_engine)}</span></td>
-                  <td><span class="badge ${good ? 'good' : 'low'}">${r.final_accuracy_pct}%</span></td>
+                  <td>${isBlankOrEmpty ? `<span class="badge">—</span>` : `<span class="badge ${good ? 'good' : 'low'}">${r.final_accuracy_pct}%</span>`}</td>
                   <td>${((r.duration_ms || 0) / 1000).toFixed(2)}s</td>
                   <td style="color:var(--muted); max-width:260px;">${escapeHtml(r.notes || '')}</td>
                 </tr>

@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     PDF_RENDER_DPI: int = 250
     PDF_RETRY_DPI: int = 350
 
-    # Local TrOCR Handwritten Cursive Rescue, PaddleOCR-VL-1.8 & GOT-OCR 2.0
+    # Local TrOCR Handwritten Cursive Rescue & PaddleOCR-VL-1.8 (GOT-OCR 2.0 disabled)
     ENABLE_TROCR_HANDWRITING: bool = True
     TROCR_MODEL: str = "microsoft/trocr-base-handwritten"  # Supports "base" or "large" (trocr-large-handwritten)
     TROCR_USE_FP16: bool = True
@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     PADDLEOCR_VL_MAX_PIXELS: int = 28 * 28 * 896
     PADDLEOCR_VL_MAX_NEW_TOKENS: int = 512
     PADDLEOCR_VL_PREFERRED: bool = True  # Upgrade non-native scans below 95% with PaddleOCR-VL-1.8
-    ENABLE_GOT_OCR: bool = True
+    ENABLE_GOT_OCR: bool = False  # Removed from active waterfall; replaced by PaddleOCR-VL-1.8
     GOT_OCR_MODEL: str = "stepfun-ai/GOT-OCR-2.0-hf"
     GOT_OCR_MAX_TOKENS: int = 1500
     ENABLE_MASKED_LM_CORRECTION: bool = False  # Optional CPU MaskedLM candidate re-ranker

@@ -21,7 +21,6 @@ import pymupdf
 from app.config import get_settings
 from app.ocr.ai_vision_ocr import run_ai_vision_regions
 from app.ocr.context_corrector import correct_text_in_context
-from app.ocr.got_ocr import run_got_ocr
 from app.ocr.paddle_ocr import run_paddle_ocr
 from app.ocr.paddleocr_vl import run_paddleocr_vl_crop, run_paddleocr_vl_page
 from app.ocr.pdf_native import (
@@ -210,7 +209,6 @@ def build_audit_csv(rows: list[dict]) -> str:
             "tier2_paddleocr",
             "tier3_paddleocr_vl",
             "validation",
-            "tier3_got_ocr",
             "tier4_aws_textract",
             "tier5_ai_vision",
             "winner_engine",
@@ -231,7 +229,6 @@ def build_audit_csv(rows: list[dict]) -> str:
                 att.get("paddleocr", att.get("tier2", "-")),
                 att.get("paddleocr_vl", "-"),
                 att.get("validation", "-"),
-                att.get("got_ocr", "-"),
                 att.get("textract", "-"),
                 att.get("ai_vision", "-"),
                 r["winner_engine"],
@@ -462,24 +459,11 @@ def _run_marks_ocr(
                         vl_alnum = sum(1 for c in (vl_res.raw_text or vl_res.text) if c.isalnum())
                         if vl_alnum >= 4 or vl_res.accuracy_pct > best_crop.accuracy_pct:
                             best_crop = _pick_better(best_crop, vl_res) or vl_res
-                    got_alnum_needed = sum(
-                        1 for c in (best_crop.raw_text or best_crop.text) if c.isalnum()
-                    ) < 4
-                    if got_alnum_needed:
-                        got_res = run_got_ocr(
-                            crop_path,
-                            use_patches=False,
-                            use_soft_enhance=False,
-                        )
-                        if got_res is not None:
-                            got_alnum = sum(1 for c in (got_res.raw_text or got_res.text) if c.isalnum())
-                            if got_alnum >= 4 or got_res.accuracy_pct > best_crop.accuracy_pct:
-                                best_crop = _pick_better(best_crop, got_res) or got_res
 
                 best_alnum = sum(
                     1 for c in (best_crop.raw_text or best_crop.text) if c.isalnum()
                 )
-                # Single-line TrOCR only on wide horizontal handwriting strips when Paddle & GOT both missed it
+                # Single-line TrOCR only on wide horizontal handwriting strips when Paddle & VL-1.8 both missed it
                 if best_alnum < 4 and cw >= int(ch * 1.4) and ch <= 150:
                     trocr_crop = run_trocr_single_crop(crop_path, lang_hint=lang_hint)
                     if trocr_crop is not None:
@@ -608,6 +592,7 @@ def _process_single_page(
                 render_page_to_image(page, title_img_path, dpi=title_dpi)
                 prepare_title_page_for_ocr(title_img_path, title_prep_path, pad_px=96)
                 t_title = run_paddle_ocr(title_prep_path, lang_hint=active_lang_hint)
+                attempts["paddleocr"] = f"{t_title.accuracy_pct}%"
                 attempts["title_rescue"] = f"{t_title.accuracy_pct}% ({title_dpi}dpi+pad96)"
                 notes.append(f"dark cover/title re-rendered at {title_dpi} DPI with 96px padding")
                 best = t_title
@@ -622,16 +607,6 @@ def _process_single_page(
                         if t_vl_title is not None:
                             attempts["paddleocr_vl"] = f"{t_vl_title.accuracy_pct}%"
                             best = _pick_better(best, t_vl_title) or best
-                    if best.accuracy_pct < threshold or not best.text.strip():
-                        t_got_title = run_got_ocr(
-                            title_prep_path,
-                            formatted=False,
-                            use_patches=False,
-                            use_soft_enhance=False,
-                        )
-                        if t_got_title is not None:
-                            attempts["got_ocr"] = f"{t_got_title.accuracy_pct}%"
-                            best = _pick_better(best, t_got_title) or best
                 chosen = best
                 active_img = title_prep_path
             elif not (mark_boxes := find_marks(img_path)):
@@ -869,40 +844,6 @@ def _process_single_page(
                         _try_trocr_rescue()
 
                     active_img = retry_img_path if retry_img_path.exists() else img_path
-                    # Tier 3: Local GOT-OCR 2.0 (tables or severe misses <38%, plain mode avoids LaTeX loops)
-                    if best is None or best.accuracy_pct < threshold:
-                        is_table = (
-                            has_table_or_ruling_boxes(active_img)
-                            if retry_img_path.exists()
-                            else is_table_page
-                        )
-                        should_run_got = allow_got and (
-                            is_table or best is None or best.accuracy_pct < 38.0
-                        )
-                        if not allow_got:
-                            attempts["got_ocr"] = "SKIPPED(worker)"
-                        elif not should_run_got:
-                            attempts["got_ocr"] = "SKIPPED(crop-only mode)"
-                        else:
-                            try:
-                                t_got = run_got_ocr(
-                                    active_img,
-                                    formatted=False,
-                                    use_patches=True,
-                                    max_patches=3,
-                                    use_soft_enhance=True,
-                                )
-                                if t_got is None:
-                                    attempts["got_ocr"] = "SKIPPED"
-                                else:
-                                    attempts["got_ocr"] = f"{t_got.accuracy_pct}%"
-                                    if t_got.accuracy_pct == 0.0 and not t_got.text.strip():
-                                        notes.append("GOT-OCR returned empty output (logged)")
-                                    best = _pick_better(best, t_got)
-                            except Exception as exc:
-                                attempts["got_ocr"] = "ERROR"
-                                notes.append(f"got_ocr error: {exc}")
-                                logger.warning("GOT-OCR failed on page %d: %s", page_num, exc)
 
                     # Tier 4: Optional AWS Textract
                     if best is None or best.accuracy_pct < threshold:
@@ -1015,6 +956,7 @@ def _process_single_page(
                             )
                     attempts["title_rescue"] = f"{t_title.accuracy_pct}% ({title_dpi}dpi+pad96)"
                     if fixes_clip or t_title.accuracy_pct >= chosen.accuracy_pct:
+                        attempts["paddleocr"] = f"{t_title.accuracy_pct}%"
                         chosen = t_title
                         page_status = "ok"
                         active_img = title_prep_path

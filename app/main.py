@@ -95,7 +95,10 @@ class AutofillUpdateRequest(BaseModel):
 
 @app.get("/", include_in_schema=False)
 def root():
-    return FileResponse(Path(__file__).resolve().parent / "static" / "index.html")
+    return FileResponse(
+        Path(__file__).resolve().parent / "static" / "index.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/health")
