@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db.connection import SessionLocal, get_db, init_db
 from app.db.repository import (
+    delete_document_by_id,
     get_all_pages_by_doc_id,
     get_audit_logs_by_doc_id,
     get_autofill_by_doc_id,
@@ -64,9 +65,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="MY_docparse",
-    description="Cost-optimized multi-tier OCR + pgvector RAG & Court Case Auto-fill API",
-    version="0.2.0",
+    title="DocParse AI",
+    description="Local multi-tier OCR waterfall with PostgreSQL/pgvector RAG Chat API (no auth required).",
+    version="1.0.0",
     lifespan=lifespan,
 )
 
@@ -282,7 +283,7 @@ async def upload_document(
     file: UploadFile = File(...),
     lang_hint: str = Form("en"),
     max_pages: int = Form(0),
-    enable_ai_vision: bool = Form(True),
+    enable_ai_vision: bool = Form(False),
 ):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
@@ -345,6 +346,15 @@ def get_documents(db: Session = Depends(get_db)):
         }
         for d in docs
     ]
+
+
+@app.delete("/documents/{doc_id}")
+def delete_document(doc_id: uuid.UUID, db: Session = Depends(get_db)):
+    deleted = delete_document_by_id(db, doc_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    _JOBS.pop(str(doc_id), None)
+    return {"status": "deleted", "doc_id": str(doc_id)}
 
 
 @app.get("/documents/{doc_id}/summary")

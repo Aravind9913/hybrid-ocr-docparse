@@ -1,4 +1,4 @@
-"""Main page-by-page OCR waterfall processor with tier-by-tier CTO audit logging."""
+"""Main page-by-page OCR waterfall processor with internal diagnostics and export metadata."""
 
 from collections import Counter
 from collections.abc import Callable
@@ -254,7 +254,7 @@ def build_audit_trace_text(
     rows: list[dict],
     needs_review_pct: float | None = None,
 ) -> str:
-    """Render a human-readable execution log to send directly to CTO/team."""
+    """Render a human-readable OCR execution log for diagnostics."""
     lines = [
         "================================================================",
         "MY_docparse — OCR WATERFALL AUDIT LOG",

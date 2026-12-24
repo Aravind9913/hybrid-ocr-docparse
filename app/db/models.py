@@ -87,7 +87,7 @@ class CaseAutofill(Base):
 
 
 class OcrAuditLog(Base):
-    """Table 4 (public): Page-by-page OCR waterfall execution trace for CTO auditing."""
+    """Table 4 (public): Internal page-by-page OCR execution trace and export metadata."""
 
     __tablename__ = "ocr_audit_logs"
 

@@ -99,6 +99,16 @@ def get_summary_by_doc_id(db: Session, doc_id: uuid.UUID) -> DocumentSummary | N
     return db.get(DocumentSummary, doc_id)
 
 
+def delete_document_by_id(db: Session, doc_id: uuid.UUID) -> bool:
+    """Delete a document and cascade-remove its chunks, metadata, and chat sessions."""
+    doc = db.get(DocumentSummary, doc_id)
+    if doc is None:
+        return False
+    db.delete(doc)
+    db.commit()
+    return True
+
+
 def get_autofill_by_doc_id(db: Session, doc_id: uuid.UUID) -> CaseAutofill | None:
     return db.get(CaseAutofill, doc_id)
 
