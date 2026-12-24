@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     AI_SUMMARY_MODE: str = "minimal"  # "minimal" (single digest) or "full" (map-reduce)
     AI_CHAT_CACHE_THRESHOLD: float = 0.94  # Reuse cached answer from pgvector chat history when >= threshold
     AI_VISION_MAX_DIM: int = 1600  # JPEG resize cap so Groq never returns 413 Payload Too Large
-    AI_BUDGET_PAGE_PCT: float = 0.05  # Cap AI Vision to 5% of pages per document
+    AI_BUDGET_PAGE_PCT: float = 1.0  # 1.0 = no artificial page cap; set e.g. 0.05 in .env to cap fallback
     OCR_CACHE_ENABLED: bool = True
     OCR_PARALLEL_WORKERS: int = 0  # 0 = sequential; >0 uses ProcessPoolExecutor (or -1 for cpu_count - 1)
 

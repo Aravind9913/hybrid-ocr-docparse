@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DocParse AI — Local OCR &amp; RAG Document Chat</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <style>
     :root, [data-theme="dark"] {
       --bg-sidebar: #171717;
@@ -453,12 +455,13 @@
     }
     .chat-inner {
       width: 100%;
-      max-width: 780px;
+      max-width: 840px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 20px;
       flex: 1;
+      min-width: 0;
     }
 
     /* Welcome / Empty State */
@@ -601,7 +604,27 @@
       font-size: 0.94rem;
       line-height: 1.65;
       color: var(--text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      overflow-x: hidden;
     }
+    .math-block {
+      margin: 12px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      text-align: center;
+      font-size: 0.94rem;
+    }
+    .math-inline {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      padding: 0 1px;
+    }
+    .katex { font-size: 1.02em; color: var(--text); }
+    .math-block .katex { font-size: 0.90em; }
+    .katex-display { margin: 0 !important; overflow-x: auto; overflow-y: hidden; }
     .assistant-body p { margin: 0 0 10px; }
     .assistant-body p:last-child { margin-bottom: 0; }
     .assistant-body h1, .assistant-body h2, .assistant-body h3 {
@@ -750,7 +773,7 @@
       background: var(--bg-main);
     }
     .composer-wrap {
-      max-width: 780px;
+      max-width: 840px;
       margin: 0 auto;
     }
     .composer {
@@ -994,7 +1017,8 @@
       font-size: 0.84rem;
       font-weight: 500;
       margin-bottom: 12px;
-      word-break: break-all;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .modal-file-pill.show { display: block; }
     .btn-primary {
@@ -1284,12 +1308,7 @@
         </div>
       </div>
 
-      <label class="check-line">
-        <input type="checkbox" id="aiVisionCheck" />
-        <span>Allow optional cloud AI Vision fallback (max 5% pages, needs API key)</span>
-      </label>
-
-      <button class="btn-primary" id="startUploadBtn" disabled>Extract Text &amp; Start Chat</button>
+      <button class="btn-primary" id="startUploadBtn" disabled style="margin-top:4px;">Extract Text &amp; Start Chat</button>
     </div>
   </div>
 
@@ -1361,13 +1380,49 @@
       }
     }
 
-    /* Safe Markdown renderer with clickable [Page X] citation pills */
+    /* Safe Markdown + LaTeX math renderer with clickable [Page X] / 【Page X】 citation pills */
+    function latexToReadable(tex) {
+      let s = String(tex || '').trim();
+      s = s.replace(/\\text\{([^}]*)\}/g, '$1');
+      s = s.replace(/\\mathrm\{([^}]*)\}/g, '$1');
+      s = s.replace(/\\mathbf\{([^}]*)\}/g, '$1');
+      s = s.replace(/\\mathbb\{R\}/g, 'ℝ').replace(/\\mathbb\{N\}/g, 'ℕ').replace(/\\mathbb\{Z\}/g, 'ℤ');
+      s = s.replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)');
+      s = s.replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\dots|\\ldots/g, '…');
+      s = s.replace(/\\in\b/g, '∈').replace(/\\le\b|\\leq\b/g, '≤').replace(/\\ge\b|\\geq\b/g, '≥');
+      s = s.replace(/\\neq\b/g, '≠').replace(/\\approx\b/g, '≈').replace(/\\sum\b/g, '∑');
+      s = s.replace(/\\sqrt\{([^}]*)\}/g, '√($1)');
+      s = s.replace(/\\quad/g, '   ').replace(/\\[,;:!]/g, ' ');
+      s = s.replace(/\\([a-zA-Z]+)/g, '$1');
+      s = s.replace(/[{}]/g, '');
+      return s;
+    }
+
+    function renderMathHtml(tex, displayMode) {
+      const cleanTex = String(tex || '').trim();
+      if (window.katex && typeof window.katex.renderToString === 'function') {
+        try {
+          const rendered = window.katex.renderToString(cleanTex, {
+            displayMode,
+            throwOnError: false,
+            strict: false,
+          });
+          return displayMode ? `<div class="math-block">${rendered}</div>` : rendered;
+        } catch { /* fall through to plain Unicode fallback */ }
+      }
+      const readable = escapeHtml(latexToReadable(cleanTex));
+      return displayMode
+        ? `<div class="math-block"><span class="math-inline">${readable}</span></div>`
+        : `<span class="math-inline">${readable}</span>`;
+    }
+
     function renderInline(escapedText) {
       let s = escapedText;
       s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
       s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
       s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-      s = s.replace(/\[Page\s+(\d+)\]/gi, (_, pno) =>
+      // Handle both ASCII [Page X] and full-width 【Page X】 citation brackets
+      s = s.replace(/(?:\[|【)\s*Page\s+(\d+)\s*(?:\]|】)/gi, (_, pno) =>
         `<button class="cite-pill" type="button" onclick="jumpToPage(${Number(pno)})">Page ${Number(pno)}</button>`
       );
       return s;
@@ -1375,12 +1430,33 @@
 
     function renderMarkdown(raw) {
       if (!raw) return '';
-      const codeBlocks = [];
-      let text = String(raw).replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-        const idx = codeBlocks.length;
-        codeBlocks.push(`<pre><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`);
-        return `\n@@CODE_${idx}@@\n`;
+      const tokens = [];
+      const stash = (html) => {
+        const key = `@@TOK_${tokens.length}@@`;
+        tokens.push(html);
+        return key;
+      };
+
+      // 1) Fenced code blocks first (don't treat math inside code as LaTeX)
+      let text = String(raw).replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, _lang, code) =>
+        `\n${stash(`<pre><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`)}\n`
+      );
+
+      // 2) Display math: \[ ... \] and $$ ... $$
+      text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_, tex) => `\n${stash(renderMathHtml(tex, true))}\n`);
+      text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, tex) => `\n${stash(renderMathHtml(tex, true))}\n`);
+
+      // 3) Inline math: \( ... \) and safe $...$ (skips currency like $50 / $100)
+      text = text.replace(/\\\(([\s\S]*?)\\\)/g, (_, tex) => stash(renderMathHtml(tex, false)));
+      text = text.replace(/(?<!\$)\$(?!\s)([^$\n]{1,120}?)(?<!\s)\$(?!\$)/g, (full, tex) => {
+        if (/[\\_^=+\-{}]|^[a-zA-Z]$/.test(tex)) {
+          return stash(renderMathHtml(tex, false));
+        }
+        return full;
       });
+
+      const restoreTokens = (html) =>
+        html.replace(/@@TOK_(\d+)@@/g, (_, idx) => tokens[Number(idx)] ?? '');
 
       const lines = text.split('\n');
       const out = [];
@@ -1392,9 +1468,9 @@
 
         if (!trim) { i++; continue; }
 
-        const codeMatch = trim.match(/^@@CODE_(\d+)@@$/);
-        if (codeMatch) {
-          out.push(codeBlocks[Number(codeMatch[1])]);
+        const blockMatch = trim.match(/^@@TOK_(\d+)@@$/);
+        if (blockMatch && /<(?:pre|div class="math-block")/.test(tokens[Number(blockMatch[1])] || '')) {
+          out.push(tokens[Number(blockMatch[1])]);
           i++;
           continue;
         }
@@ -1411,10 +1487,10 @@
             const sepRe = /^[\s|:-]+$/;
             const head = parseRow(tableLines[0]);
             const bodyStart = sepRe.test(tableLines[1]) ? 2 : 1;
-            let html = '<table><thead><tr>' + head.map(c => `<th>${renderInline(escapeHtml(c))}</th>`).join('') + '</tr></thead><tbody>';
+            let html = '<table><thead><tr>' + head.map(c => `<th>${restoreTokens(renderInline(escapeHtml(c)))}</th>`).join('') + '</tr></thead><tbody>';
             for (let r = bodyStart; r < tableLines.length; r++) {
               const cells = parseRow(tableLines[r]);
-              html += '<tr>' + cells.map(c => `<td>${renderInline(escapeHtml(c))}</td>`).join('') + '</tr>';
+              html += '<tr>' + cells.map(c => `<td>${restoreTokens(renderInline(escapeHtml(c)))}</td>`).join('') + '</tr>';
             }
             html += '</tbody></table>';
             out.push(html);
@@ -1426,7 +1502,7 @@
         const hMatch = trim.match(/^(#{1,3})\s+(.+)$/);
         if (hMatch) {
           const lvl = hMatch[1].length;
-          out.push(`<h${lvl}>${renderInline(escapeHtml(hMatch[2]))}</h${lvl}>`);
+          out.push(`<h${lvl}>${restoreTokens(renderInline(escapeHtml(hMatch[2])))}</h${lvl}>`);
           i++;
           continue;
         }
@@ -1435,7 +1511,7 @@
         if (/^[-*•]\s+/.test(trim)) {
           const items = [];
           while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
-            items.push(`<li>${renderInline(escapeHtml(lines[i].trim().replace(/^[-*•]\s+/, '')))}</li>`);
+            items.push(`<li>${restoreTokens(renderInline(escapeHtml(lines[i].trim().replace(/^[-*•]\s+/, ''))))}</li>`);
             i++;
           }
           out.push(`<ul>${items.join('')}</ul>`);
@@ -1446,7 +1522,7 @@
         if (/^\d+\.\s+/.test(trim)) {
           const items = [];
           while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-            items.push(`<li>${renderInline(escapeHtml(lines[i].trim().replace(/^\d+\.\s+/, '')))}</li>`);
+            items.push(`<li>${restoreTokens(renderInline(escapeHtml(lines[i].trim().replace(/^\d+\.\s+/, ''))))}</li>`);
             i++;
           }
           out.push(`<ol>${items.join('')}</ol>`);
@@ -1458,16 +1534,26 @@
         while (
           i < lines.length &&
           lines[i].trim() &&
-          !/^(#{1,3}\s+|[-*•]\s+|\d+\.\s+|@@CODE_\d+@@$)/.test(lines[i].trim()) &&
+          !/^(#{1,3}\s+|[-*•]\s+|\d+\.\s+)/.test(lines[i].trim()) &&
           !(lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|'))
         ) {
-          para.push(renderInline(escapeHtml(lines[i])));
+          const tMatch = lines[i].trim().match(/^@@TOK_(\d+)@@$/);
+          if (tMatch && /<(?:pre|div class="math-block")/.test(tokens[Number(tMatch[1])] || '')) break;
+          para.push(restoreTokens(renderInline(escapeHtml(lines[i]))));
           i++;
         }
         out.push(`<p>${para.join('<br/>')}</p>`);
       }
 
       return out.join('');
+    }
+
+    function friendlyRouteLabel(route) {
+      if (!route) return '';
+      if (route.includes('chat_cache')) return 'Cached';
+      if (route.includes('documents_summary')) return 'Overview';
+      if (route.includes('document_all_text')) return 'Document search';
+      return '';
     }
 
     async function checkHealth() {
@@ -1797,7 +1883,7 @@
               <div class="msg-actions">
                 <button class="mini-btn" onclick="copyMsg(${idx})">Copy</button>
                 ${sources.length ? `<button class="mini-btn" onclick="toggleSources(${idx})">Sources (${sources.length})</button>` : ''}
-                ${m.route_used ? `<span class="route-tag">${escapeHtml(m.route_used)}</span>` : ''}
+                ${friendlyRouteLabel(m.route_used) ? `<span class="route-tag">${escapeHtml(friendlyRouteLabel(m.route_used))}</span>` : ''}
               </div>
               ${srcHtml}
             </div>
@@ -1941,7 +2027,7 @@
       form.append('file', state.pendingFile);
       form.append('lang_hint', $('langSelect').value);
       form.append('max_pages', String(Number($('maxPagesInput').value || 0)));
-      form.append('enable_ai_vision', $('aiVisionCheck').checked ? 'true' : 'false');
+      // Backend decides fallback tiers automatically without exposing an AI toggle to users
 
       const fileName = state.pendingFile.name;
       closeUploadModal();

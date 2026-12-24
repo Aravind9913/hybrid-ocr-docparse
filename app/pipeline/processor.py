@@ -1372,8 +1372,9 @@ def process_pdf_waterfall(
                         handwritten_mode=handwritten_mode,
                     )
                     if not can_ai and p_log.attempts.get("ai_vision") == "DISABLED_OR_BUDGET_CAP":
+                        pct_lbl = int(round(settings.AI_BUDGET_PAGE_PCT * 100))
                         p_log.attempts["ai_vision"] = (
-                            f"BUDGET_CAP ({ai_page_budget}p max = 5%)"
+                            f"BUDGET_CAP ({ai_page_budget}p max = {pct_lbl}%)"
                             if use_ai_setting
                             else "DISABLED_BY_USER"
                         )

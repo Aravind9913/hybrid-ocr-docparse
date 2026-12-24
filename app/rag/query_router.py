@@ -261,11 +261,11 @@ def _synthesize_answer(
                         "You are an accurate document analysis assistant. Answer the user's question ONLY "
                         "using the provided document context.\n"
                         "Rules:\n"
-                        "1. Always cite exact page numbers in plain brackets like [Page 1] (never use 【1†L...】).\n"
+                        "1. Always cite exact page numbers in plain ASCII brackets like [Page 1] (never use 【Page 1】 or 【1†L...】).\n"
                         "2. When counting or listing items, inspect EVERY provided page block carefully and list every matching detail.\n"
                         "3. NEVER claim 'all other pages/semesters have none/zero' unless the Coverage note confirms ALL usable pages were included.\n"
                         "4. Copy names, IDs, codes, grades, and numbers faithfully as written without guessing alternate spellings or splitting merged uppercase words.\n"
-                        "5. Mention if a cited page had a low estimated quality score (<70%). Be concise."
+                        "5. Write equations cleanly using standard LaTeX ($...$ inline, $$...$$ display) or readable plain text, and mention if a cited page had a low estimated quality score (<70%). Be concise."
                     ),
                 },
                 {"role": "user", "content": user_prompt},

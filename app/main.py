@@ -283,7 +283,7 @@ async def upload_document(
     file: UploadFile = File(...),
     lang_hint: str = Form("en"),
     max_pages: int = Form(0),
-    enable_ai_vision: bool = Form(False),
+    enable_ai_vision: bool = Form(True),
 ):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
